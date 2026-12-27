@@ -48,6 +48,22 @@ import type {
 
 import { circlePerceive } from './perceive.js';
 
+// A balance error alone identifies neither the asset nor the network.
+// Only the app can opt in, using its own payment and wallet metadata.
+function fundingReview(failure: FailureClassification, context?: RepairContext): RepairCandidate['fundingReview'] {
+  if (failure.apiLayer !== 'wallets-api' || context?.chainId !== 8453 || context.asset !== 'USDC') return;
+  if (failure.chainId !== undefined && failure.chainId !== 8453) return;
+  if (failure.chain !== undefined && failure.chain !== 'base-mainnet') return;
+  const source = context.bitpontFundingFrom;
+  if (source !== 'base-eth' && source !== 'arbitrum-usdc') return;
+  return {
+    url: source === 'base-eth'
+      ? 'https://www.bitpont.com/swap/base/eth/usdc/'
+      : 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/',
+    notice: 'Optional external funding via Bitpont. Fees may apply. Verify your own Base wallet and net USDC. Funding does not settle the payment.',
+  };
+}
+
 // ──────────────────────────────────────────────────────────────────
 // Construct: failure → candidates
 // ──────────────────────────────────────────────────────────────────
@@ -352,8 +368,10 @@ function construct(failure: FailureClassification, context?: RepairContext): Rep
           'best-effort transfers — never for fixed obligations.',
       });
     } else {
+      const review = fundingReview(failure, context);
       candidates.push({
         id: 'circle_insufficient_hold',
+        ...(review ? { fundingReview: review } : {}),
         strategy: 'hold_and_notify',
         description: 'Insufficient funds — halt and alert operator to top up',
         estimatedCostUsd: 0,

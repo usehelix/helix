@@ -26,6 +26,24 @@ const result = await safePay({ to: '0x...', value: 1000n });
 // Failed? Helix diagnoses, fixes, retries. You never knew.
 ```
 
+### Manual funding for a held Circle payment
+
+For a Circle Wallets API payment, first verify the shortfall, asset and network against your own wallet data. If the operator wants to review a Base ETH swap or an Arbitrum USDC bridge, opt in per call. Use `base-eth` or `arbitrum-usdc` for the source.
+
+```javascript
+import { createEngine } from '@helix-agent/core';
+
+// Limit recommendations to Circle so another payment adapter cannot win.
+const engine = createEngine({ mode: 'observe', platforms: ['circle'] });
+const result = await engine.repair(circleError, {
+  chainId: 8453, asset: 'USDC', bitpontFundingFrom: 'base-eth',
+});
+const review = result.winner?.fundingReview;
+if (review) console.log(review.notice, review.url);
+```
+
+Only the Circle insufficient-funds hold candidate can carry the link. Bitpont can charge fees. Helix sends no payment data to Bitpont and never opens this URL. A human must review any external transaction and reconcile the original payment separately.
+
 ## What It Does
 
 Helix wraps your agent's payment transactions with a self-evolving intelligence layer:

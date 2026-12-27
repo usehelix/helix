@@ -82,6 +82,8 @@ export type Platform = 'tempo' | 'privy' | 'coinbase' | 'stripe' | 'circle' | 'g
  */
 export interface RepairContext {
   chainId?: number;
+  /** Opt in to a manual funding link for a confirmed Base USDC shortfall. */
+  bitpontFundingFrom?: 'base-eth' | 'arbitrum-usdc';
   gasPriceGwei?: number;
   hourOfDay?: number;
   agentId?: string;
@@ -128,6 +130,8 @@ export interface StrategyStep {
 export interface RepairCandidate {
   id: string;
   strategy: string;
+  /** Optional link for a human operator. Never a strategy or execution override. */
+  fundingReview?: { url: string; notice: string };
   /** Multi-step chain. If present, execute steps in order instead of single strategy. */
   steps?: StrategyStep[];
   description: string;
