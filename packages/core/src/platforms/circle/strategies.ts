@@ -54,12 +54,14 @@ function fundingReview(failure: FailureClassification, context?: RepairContext):
   if (failure.apiLayer !== 'wallets-api' || context?.chainId !== 8453 || context.asset !== 'USDC') return;
   if (failure.chainId !== undefined && failure.chainId !== 8453) return;
   if (failure.chain !== undefined && failure.chain !== 'base-mainnet') return;
+  // Numeric Circle errors may omit the network label supplied by the caller.
+  if (context.chain !== undefined && context.chain !== 'base-mainnet') return;
   const source = context.bitpontFundingFrom;
   if (source !== 'base-eth' && source !== 'arbitrum-usdc') return;
   return {
     url: source === 'base-eth'
-      ? 'https://www.bitpont.com/swap/base/eth/usdc/'
-      : 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/',
+      ? 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace'
+      : 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket',
     notice: 'Optional external funding via Bitpont. Fees may apply. Verify your own Base wallet and net USDC. Funding does not settle the payment.',
   };
 }
