@@ -33,7 +33,7 @@ describe('L2 — Circle insufficient-funds construct policy', () => {
     try {
       const result = await engine.repair(error, funding);
       expect(result.winner?.strategy).toBe('hold_and_notify');
-      expect(result.winner?.fundingReview?.url).toBe('https://www.bitpont.com/swap/base/eth/usdc/');
+      expect(result.winner?.fundingReview?.url).toBe('https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace');
       const next = await engine.repair(error, { chainId: 8453, asset: 'USDC' });
       expect(next.winner?.strategy).toBe('hold_and_notify');
       expect(next.winner).not.toHaveProperty('fundingReview');
@@ -42,22 +42,40 @@ describe('L2 — Circle insufficient-funds construct policy', () => {
     }
   });
 
+  it.each(['base-eth', 'arbitrum-usdc'] as const)(
+    'withholds %s funding when the supplied chain conflicts with the numeric ID',
+    async (bitpontFundingFrom) => {
+      const engine = createEngine({ mode: 'observe', platforms: ['circle'], geneMapPath: ':memory:' });
+      const error = Object.assign(new Error('Insufficient funds'), {
+        code: 155258, url: 'https://api.circle.com/v1/w3s/test',
+      });
+      try {
+        const result = await engine.repair(error, { ...funding, bitpontFundingFrom, chain: 'base-sepolia' });
+        expect(result.winner?.strategy).toBe('hold_and_notify');
+        expect(result.winner).not.toHaveProperty('fundingReview');
+      } finally {
+        engine.getGeneMap().close();
+      }
+    },
+  );
+
   it('only adds a static operator link to the existing hold candidate', () => {
     const [original] = circleAdapter.construct(wallet);
     const [{ fundingReview, ...hold }] = circleAdapter.construct(wallet, funding);
     expect(hold).toEqual(original);
-    expect(fundingReview?.url).toBe('https://www.bitpont.com/swap/base/eth/usdc/');
+    expect(fundingReview?.url).toBe('https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace');
     expect(fundingReview?.notice).toMatch(/fees/i);
     const [bridge] = circleAdapter.construct(wallet, {
-      ...funding, bitpontFundingFrom: 'arbitrum-usdc', walletAddress: 'private', amount: '10',
+      ...funding, chain: 'base-mainnet', bitpontFundingFrom: 'arbitrum-usdc', walletAddress: 'private', amount: '10',
     });
-    expect(bridge.fundingReview?.url).toBe('https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/');
+    expect(bridge.fundingReview?.url).toBe('https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
   });
 
   it('omits links for missing consent, conflicting metadata and partial payments', () => {
     for (const context of [
       { chainId: 8453, asset: 'USDC' }, { ...funding, chainId: 84532 },
       { ...funding, asset: 'ETH' }, { ...funding, allowPartial: true },
+      { ...funding, chain: 'ethereum' }, { ...funding, chain: null },
     ]) {
       expect(circleAdapter.construct(wallet, context)[0]).not.toHaveProperty('fundingReview');
     }
