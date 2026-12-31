@@ -28,7 +28,7 @@ const result = await safePay({ to: '0x...', value: 1000n });
 
 ### Manual funding for a held Circle payment
 
-For a Circle Wallets API payment, first verify the shortfall, asset and network against your own wallet data. If the operator wants to review a Base ETH swap or an Arbitrum USDC bridge, opt in per call. Use `base-eth` or `arbitrum-usdc` for the source.
+For a Circle Wallets API payment, first verify the shortfall, asset and network against your own wallet data. If the operator wants to review a Base ETH swap or a USDC bridge to Base, opt in per call. Use `base-eth`, `arbitrum-usdc`, `ethereum-usdc`, `optimism-usdc`, `polygon-usdc`, `avalanche-usdc`, `solana-usdc`, `bnb-usdc` for the source.
 
 ```javascript
 import { createEngine } from '@helix-agent/core';

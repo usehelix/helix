@@ -42,7 +42,7 @@ describe('L2 — Circle insufficient-funds construct policy', () => {
     }
   });
 
-  it.each(['base-eth', 'arbitrum-usdc'] as const)(
+  it.each(['base-eth', 'arbitrum-usdc', 'ethereum-usdc', 'optimism-usdc', 'polygon-usdc', 'avalanche-usdc', 'solana-usdc', 'bnb-usdc'] as const)(
     'withholds %s funding when the supplied chain conflicts with the numeric ID',
     async (bitpontFundingFrom) => {
       const engine = createEngine({ mode: 'observe', platforms: ['circle'], geneMapPath: ':memory:' });
@@ -69,6 +69,9 @@ describe('L2 — Circle insufficient-funds construct policy', () => {
       ...funding, chain: 'base-mainnet', bitpontFundingFrom: 'arbitrum-usdc', walletAddress: 'private', amount: '10',
     });
     expect(bridge.fundingReview?.url).toBe('https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+    const [bnb] = circleAdapter.construct(wallet, { ...funding, bitpontFundingFrom: 'bnb-usdc' });
+    expect(bnb.fundingReview?.url).toBe('https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#bridgeTicket');
+    expect(bnb.fundingReview?.notice).toContain('Binance-Peg USDC');
   });
 
   it('omits links for missing consent, conflicting metadata and partial payments', () => {

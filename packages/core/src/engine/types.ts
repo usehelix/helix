@@ -83,7 +83,7 @@ export type Platform = 'tempo' | 'privy' | 'coinbase' | 'stripe' | 'circle' | 'g
 export interface RepairContext {
   chainId?: number;
   /** Opt in to a manual funding link for a confirmed Base USDC shortfall. */
-  bitpontFundingFrom?: 'base-eth' | 'arbitrum-usdc';
+  bitpontFundingFrom?: 'base-eth' | 'arbitrum-usdc' | 'ethereum-usdc' | 'optimism-usdc' | 'polygon-usdc' | 'avalanche-usdc' | 'solana-usdc' | 'bnb-usdc';
   gasPriceGwei?: number;
   hourOfDay?: number;
   agentId?: string;

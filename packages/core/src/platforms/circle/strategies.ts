@@ -57,12 +57,21 @@ function fundingReview(failure: FailureClassification, context?: RepairContext):
   // Numeric Circle errors may omit the network label supplied by the caller.
   if (context.chain !== undefined && context.chain !== 'base-mainnet') return;
   const source = context.bitpontFundingFrom;
-  if (source !== 'base-eth' && source !== 'arbitrum-usdc') return;
+  const reviews = new Map<string, string>([
+    ['base-eth', 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace'],
+    ['arbitrum-usdc', 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket'],
+    ['ethereum-usdc', 'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket'],
+    ['optimism-usdc', 'https://www.bitpont.com/bridge/optimism/usdc/base/usdc/#bridgeTicket'],
+    ['polygon-usdc', 'https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#bridgeTicket'],
+    ['avalanche-usdc', 'https://www.bitpont.com/bridge/avalanche/usdc/base/usdc/#bridgeTicket'],
+    ['solana-usdc', 'https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket'],
+    ['bnb-usdc', 'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#bridgeTicket'],
+  ]);
+  const url = source && reviews.get(source);
+  if (!url) return;
   return {
-    url: source === 'base-eth'
-      ? 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace'
-      : 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket',
-    notice: 'Optional external funding via Bitpont. Fees may apply. Verify your own Base wallet and net USDC. Funding does not settle the payment.',
+    url,
+    notice: (source === 'bnb-usdc' ? 'Use Binance-Peg USDC and keep BNB for gas. ' : '') + 'Optional external funding via Bitpont. Fees may apply. Verify your own Base wallet and net USDC. Funding does not settle the payment.',
   };
 }
 
