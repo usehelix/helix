@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { circleAdapter } from '../src/platforms/circle/strategies.js';
+import { createEngine } from '../src/engine/wrap.js';
 import { SEED_GENES } from '../src/engine/seed-genes.js';
 import { detectSignature, applyOverrides } from '../src/engine/auto-detect.js';
 import type { FailureClassification } from '../src/engine/types.js';
@@ -21,6 +22,74 @@ function insufficientFailure(): FailureClassification {
 }
 
 describe('L2 — Circle insufficient-funds construct policy', () => {
+  const wallet = { ...insufficientFailure(), apiLayer: 'wallets-api' };
+  const funding = { chainId: 8453, asset: 'USDC', bitpontFundingFrom: 'base-eth' } as const;
+
+  it('keeps funding local to the opted-in observation on a shared Circle engine', async () => {
+    const engine = createEngine({ mode: 'observe', platforms: ['circle'], geneMapPath: ':memory:' });
+    const error = Object.assign(new Error('Insufficient funds'), {
+      code: 155258, url: 'https://api.circle.com/v1/w3s/test',
+    });
+    try {
+      const result = await engine.repair(error, funding);
+      expect(result.winner?.strategy).toBe('hold_and_notify');
+      expect(result.winner?.fundingReview?.url).toBe('https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace');
+      const next = await engine.repair(error, { chainId: 8453, asset: 'USDC' });
+      expect(next.winner?.strategy).toBe('hold_and_notify');
+      expect(next.winner).not.toHaveProperty('fundingReview');
+    } finally {
+      engine.getGeneMap().close();
+    }
+  });
+
+  it.each(['base-eth', 'arbitrum-usdc', 'ethereum-usdc', 'optimism-usdc', 'polygon-usdc', 'avalanche-usdc', 'solana-usdc', 'bnb-usdc'] as const)(
+    'withholds %s funding when the supplied chain conflicts with the numeric ID',
+    async (bitpontFundingFrom) => {
+      const engine = createEngine({ mode: 'observe', platforms: ['circle'], geneMapPath: ':memory:' });
+      const error = Object.assign(new Error('Insufficient funds'), {
+        code: 155258, url: 'https://api.circle.com/v1/w3s/test',
+      });
+      try {
+        const result = await engine.repair(error, { ...funding, bitpontFundingFrom, chain: 'base-sepolia' });
+        expect(result.winner?.strategy).toBe('hold_and_notify');
+        expect(result.winner).not.toHaveProperty('fundingReview');
+      } finally {
+        engine.getGeneMap().close();
+      }
+    },
+  );
+
+  it('only adds a static operator link to the existing hold candidate', () => {
+    const [original] = circleAdapter.construct(wallet);
+    const [{ fundingReview, ...hold }] = circleAdapter.construct(wallet, funding);
+    expect(hold).toEqual(original);
+    expect(fundingReview?.url).toBe('https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace');
+    expect(fundingReview?.notice).toMatch(/fees/i);
+    const [bridge] = circleAdapter.construct(wallet, {
+      ...funding, chain: 'base-mainnet', bitpontFundingFrom: 'arbitrum-usdc', walletAddress: 'private', amount: '10',
+    });
+    expect(bridge.fundingReview?.url).toBe('https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+    const [bnb] = circleAdapter.construct(wallet, { ...funding, bitpontFundingFrom: 'bnb-usdc' });
+    expect(bnb.fundingReview?.url).toBe('https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#bridgeTicket');
+    expect(bnb.fundingReview?.notice).toContain('Binance-Peg USDC');
+  });
+
+  it('omits links for missing consent, conflicting metadata and partial payments', () => {
+    for (const context of [
+      { chainId: 8453, asset: 'USDC' }, { ...funding, chainId: 84532 },
+      { ...funding, asset: 'ETH' }, { ...funding, allowPartial: true },
+      { ...funding, chain: 'ethereum' }, { ...funding, chain: null },
+    ]) {
+      expect(circleAdapter.construct(wallet, context)[0]).not.toHaveProperty('fundingReview');
+    }
+    for (const failure of [
+      insufficientFailure(), { ...wallet, apiLayer: 'gateway' },
+      { ...wallet, chainId: 1 }, { ...wallet, chain: 'base-sepolia' },
+    ]) {
+      expect(circleAdapter.construct(failure, funding)[0]).not.toHaveProperty('fundingReview');
+    }
+  });
+
   it('defaults to hold_and_notify and NEVER reduce_request (no context)', () => {
     const candidates = circleAdapter.construct(insufficientFailure());
     expect(candidates).toHaveLength(1);
